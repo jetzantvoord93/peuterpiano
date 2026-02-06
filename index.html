@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#222">
+    <title>Peuter Piano</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%; height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #222;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* ===== TOOLBAR ===== */
+        #toolbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 56px;
+            background: #1a1a1a;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            gap: 6px;
+            border-bottom: 2px solid #333;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+        #toolbar::-webkit-scrollbar { display: none; }
+
+        .tb-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .tb-sep {
+            width: 1px;
+            height: 32px;
+            background: #444;
+            flex-shrink: 0;
+            margin: 0 4px;
+        }
+
+        .tb-btn {
+            height: 42px;
+            min-width: 42px;
+            padding: 0 10px;
+            border: none;
+            border-radius: 10px;
+            background: #333;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: background 0.15s, transform 0.1s;
+            -webkit-tap-highlight-color: transparent;
+            flex-shrink: 0;
+        }
+        .tb-btn:active { transform: scale(0.93); }
+        .tb-btn.active { background: #5b4fcf; }
+        .tb-btn .btn-label {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* Volume slider */
+        #volume-slider {
+            -webkit-appearance: none;
+            width: 80px;
+            height: 6px;
+            border-radius: 3px;
+            background: #444;
+            outline: none;
+            flex-shrink: 0;
+        }
+        #volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+
+        /* Beat select */
+        #beat-select {
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 0 8px;
+            height: 42px;
+            font-size: 13px;
+            cursor: pointer;
+            -webkit-appearance: none;
+            flex-shrink: 0;
+        }
+        #beat-select option { background: #333; }
+
+        /* ===== PIANO KEYBOARD ===== */
+        #piano {
+            position: fixed;
+            top: 56px;
+            left: 0; right: 0; bottom: 0;
+            overflow: hidden;
+        }
+
+        #white-keys {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .white-key {
+            flex: 1;
+            background: linear-gradient(to bottom, #fafafa 0%, #f0f0f0 85%, #e0e0e0 100%);
+            border-left: 1px solid #ccc;
+            border-right: 1px solid #ccc;
+            border-bottom: 3px solid #bbb;
+            border-radius: 0 0 8px 8px;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 12px;
+            touch-action: none;
+            transition: background 0.06s;
+            z-index: 1;
+        }
+        .white-key.active {
+            background: linear-gradient(to bottom, #e8e8e8 0%, #ddd 85%, #ccc 100%);
+            border-bottom-width: 1px;
+            padding-bottom: 14px;
+        }
+        .white-key .note-name {
+            font-size: clamp(10px, 2vw, 16px);
+            color: #999;
+            font-weight: 600;
+            pointer-events: none;
+        }
+        .white-key.active .note-name { color: #666; }
+
+        .black-key {
+            position: absolute;
+            top: 0;
+            width: calc(100% / var(--white-count) * 0.58);
+            height: 58%;
+            background: linear-gradient(to bottom, #3a3a3a 0%, #222 60%, #111 100%);
+            border-radius: 0 0 6px 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5), inset 0 -2px 4px rgba(0,0,0,0.3);
+            z-index: 2;
+            cursor: pointer;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 8px;
+            touch-action: none;
+            transition: background 0.06s, box-shadow 0.06s;
+        }
+        .black-key.active {
+            background: linear-gradient(to bottom, #555 0%, #3a3a3a 60%, #2a2a2a 100%);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.4);
+            height: 56%;
+        }
+        .black-key .note-name {
+            font-size: clamp(8px, 1.5vw, 12px);
+            color: #777;
+            font-weight: 600;
+            pointer-events: none;
+        }
+        .black-key.active .note-name { color: #aaa; }
+
+        /* ===== RAINBOW MODE ===== */
+        .rainbow .white-key:nth-child(7n+1) { background: linear-gradient(to bottom, #ff6b6b, #ee5a5a); }
+        .rainbow .white-key:nth-child(7n+2) { background: linear-gradient(to bottom, #ffa502, #e69500); }
+        .rainbow .white-key:nth-child(7n+3) { background: linear-gradient(to bottom, #ffd93d, #f0c830); }
+        .rainbow .white-key:nth-child(7n+4) { background: linear-gradient(to bottom, #6bcb77, #5ab868); }
+        .rainbow .white-key:nth-child(7n+5) { background: linear-gradient(to bottom, #4ecdc4, #45b7af); }
+        .rainbow .white-key:nth-child(7n+6) { background: linear-gradient(to bottom, #4d96ff, #3a80e6); }
+        .rainbow .white-key:nth-child(7n+7) { background: linear-gradient(to bottom, #9b59b6, #8e44ad); }
+        .rainbow .white-key .note-name { color: rgba(255,255,255,0.8); }
+        .rainbow .white-key:nth-child(7n+3) .note-name { color: rgba(0,0,0,0.5); }
+
+        .rainbow .white-key.active:nth-child(7n+1) { background: linear-gradient(to bottom, #ff8a8a, #ff6b6b); }
+        .rainbow .white-key.active:nth-child(7n+2) { background: linear-gradient(to bottom, #ffb830, #ffa502); }
+        .rainbow .white-key.active:nth-child(7n+3) { background: linear-gradient(to bottom, #ffe566, #ffd93d); }
+        .rainbow .white-key.active:nth-child(7n+4) { background: linear-gradient(to bottom, #85dd90, #6bcb77); }
+        .rainbow .white-key.active:nth-child(7n+5) { background: linear-gradient(to bottom, #6eddd5, #4ecdc4); }
+        .rainbow .white-key.active:nth-child(7n+6) { background: linear-gradient(to bottom, #6eabff, #4d96ff); }
+        .rainbow .white-key.active:nth-child(7n+7) { background: linear-gradient(to bottom, #b370cc, #9b59b6); }
+
+        .rainbow .white-key { border-left-color: rgba(0,0,0,0.15); border-right-color: rgba(0,0,0,0.15); border-bottom-color: rgba(0,0,0,0.2); }
+
+        /* ===== DISCO MODE ===== */
+        .disco-on { animation: disco-bg 2s linear infinite; }
+        .disco-on .white-key,
+        .disco-on .black-key { animation: disco-hue 3s linear infinite; }
+        .disco-on .white-key.active,
+        .disco-on .black-key.active {
+            box-shadow: 0 0 25px rgba(255,255,255,0.6), 0 0 50px rgba(255,255,255,0.3);
+        }
+
+        @keyframes disco-bg {
+            0%   { background: #ff006e; }
+            25%  { background: #8338ec; }
+            50%  { background: #3a86ff; }
+            75%  { background: #06d6a0; }
+            100% { background: #ff006e; }
+        }
+        @keyframes disco-hue {
+            from { filter: hue-rotate(0deg); }
+            to   { filter: hue-rotate(360deg); }
+        }
+
+        /* ===== FULLSCREEN BUTTON ===== */
+        #fs-btn {
+            position: fixed;
+            bottom: 8px;
+            right: 8px;
+            z-index: 100;
+            width: 36px; height: 36px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.4);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+        }
+        #fs-btn:active { opacity: 1; }
+    </style>
+</head>
+<body>
+    <!-- TOOLBAR -->
+    <div id="toolbar">
+        <!-- Instrument buttons -->
+        <div class="tb-group" id="instrument-group">
+            <button class="tb-btn active" data-instrument="piano" title="Piano">
+                <span>&#127929;</span>
+            </button>
+            <button class="tb-btn" data-instrument="xylophone" title="Xylofoon">
+                <span>&#127926;</span>
+            </button>
+            <button class="tb-btn" data-instrument="flute" title="Fluit">
+                <span>&#127925;</span>
+            </button>
+        </div>
+
+        <div class="tb-sep"></div>
+
+        <!-- Color mode -->
+        <div class="tb-group">
+            <button class="tb-btn" id="rainbow-btn" title="Regenboog kleuren">&#127752;</button>
+        </div>
+
+        <div class="tb-sep"></div>
+
+        <!-- Disco -->
+        <div class="tb-group">
+            <button class="tb-btn" id="disco-btn" title="Disco">&#129685;</button>
+        </div>
+
+        <div class="tb-sep"></div>
+
+        <!-- Beat -->
+        <div class="tb-group">
+            <select id="beat-select" title="Achtergrondbeat">
+                <option value="none">&#128263; Geen beat</option>
+                <option value="rock">&#129345; Rock</option>
+                <option value="waltz">&#128131; Wals</option>
+                <option value="bossa">&#127796; Bossa</option>
+                <option value="march">&#129652; Mars</option>
+            </select>
+        </div>
+
+        <div class="tb-sep"></div>
+
+        <!-- Volume -->
+        <div class="tb-group">
+            <span style="font-size:18px">&#128264;</span>
+            <input type="range" id="volume-slider" min="0" max="100" value="70">
+            <span style="font-size:18px">&#128266;</span>
+        </div>
+    </div>
+
+    <!-- PIANO -->
+    <div id="piano">
+        <div id="white-keys"></div>
+    </div>
+
+    <!-- FULLSCREEN BUTTON -->
+    <button id="fs-btn" title="Volledig scherm">&#x26F6;</button>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // ===== STATE =====
+        let audioCtx = null;
+        let masterGain = null;
+        let beatGain = null;
+        let currentInstrument = 'piano';
+        let isRainbowMode = false;
+        let isDiscoMode = false;
+        let isBeatPlaying = false;
+        let currentBeatType = 'none';
+        let beatScheduler = null;
+        let nextBeatNoteTime = 0;
+        let currentBeatStep = 0;
+        let activeKeys = new Map();
+
+        // ===== FREQUENCIES: A4 = 440Hz equal temperament =====
+        const NOTE_NAMES_SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+        const FREQ_MAP = {};
+        for (let oct = 0; oct <= 8; oct++) {
+            for (let i = 0; i < 12; i++) {
+                const name = NOTE_NAMES_SHARP[i] + oct;
+                const midi = (oct + 1) * 12 + i;
+                FREQ_MAP[name] = 440 * Math.pow(2, (midi - 69) / 12);
+            }
+        }
+
+        // White notes in an octave (semitone offsets): C=0, D=2, E=4, F=5, G=7, A=9, B=11
+        const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
+        const WHITE_NAMES = ['C','D','E','F','G','A','B'];
+        // Black keys: after which white-key-in-octave index (0-based) do black keys appear?
+        // After C(0)=C#, after D(1)=D#, after F(3)=F#, after G(4)=G#, after A(5)=A#
+        const BLACK_AFTER = [0, 1, 3, 4, 5];
+        const BLACK_NAMES_MAP = { 0: 'C#', 1: 'D#', 3: 'F#', 4: 'G#', 5: 'A#' };
+
+        // ===== AUDIO INIT =====
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.7;
+            masterGain.connect(audioCtx.destination);
+            beatGain = audioCtx.createGain();
+            beatGain.gain.value = 0.25;
+            beatGain.connect(masterGain);
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // ===== INSTRUMENTS =====
+        function playNote(freq) {
+            if (!audioCtx) return;
+            const t = audioCtx.currentTime;
+            switch (currentInstrument) {
+                case 'piano': playPiano(freq, t); break;
+                case 'xylophone': playXylophone(freq, t); break;
+                case 'flute': playFlute(freq, t); break;
+            }
+            if (navigator.vibrate) navigator.vibrate(25);
+        }
+
+        function playPiano(freq, t) {
+            // Rich piano: fundamental (triangle) + 2nd harmonic (sine) + 3rd partial
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.6, t + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.3, t + 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 1.8);
+            g.connect(masterGain);
+
+            const o1 = audioCtx.createOscillator();
+            o1.type = 'triangle';
+            o1.frequency.setValueAtTime(freq, t);
+            const g1 = audioCtx.createGain();
+            g1.gain.setValueAtTime(0.5, t);
+            o1.connect(g1); g1.connect(g);
+            o1.start(t); o1.stop(t + 1.8);
+
+            const o2 = audioCtx.createOscillator();
+            o2.type = 'sine';
+            o2.frequency.setValueAtTime(freq * 2, t);
+            o2.detune.setValueAtTime(4, t);
+            const g2 = audioCtx.createGain();
+            g2.gain.setValueAtTime(0.2, t);
+            g2.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+            o2.connect(g2); g2.connect(g);
+            o2.start(t); o2.stop(t + 1.2);
+
+            const o3 = audioCtx.createOscillator();
+            o3.type = 'sine';
+            o3.frequency.setValueAtTime(freq * 3, t);
+            const g3 = audioCtx.createGain();
+            g3.gain.setValueAtTime(0.08, t);
+            g3.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+            o3.connect(g3); g3.connect(g);
+            o3.start(t); o3.stop(t + 0.6);
+        }
+
+        function playXylophone(freq, t) {
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.8, t + 0.003);
+            g.gain.exponentialRampToValueAtTime(0.2, t + 0.06);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+            g.connect(masterGain);
+
+            const o1 = audioCtx.createOscillator();
+            o1.type = 'sine';
+            o1.frequency.setValueAtTime(freq, t);
+            o1.connect(g);
+            o1.start(t); o1.stop(t + 0.7);
+
+            // Metallic overtone at ~3x and ~6x (characteristic of bars)
+            const o2 = audioCtx.createOscillator();
+            o2.type = 'sine';
+            o2.frequency.setValueAtTime(freq * 3.01, t);
+            const g2 = audioCtx.createGain();
+            g2.gain.setValueAtTime(0.12, t);
+            g2.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            o2.connect(g2); g2.connect(g);
+            o2.start(t); o2.stop(t + 0.25);
+
+            const o3 = audioCtx.createOscillator();
+            o3.type = 'sine';
+            o3.frequency.setValueAtTime(freq * 5.98, t);
+            const g3 = audioCtx.createGain();
+            g3.gain.setValueAtTime(0.05, t);
+            g3.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+            o3.connect(g3); g3.connect(g);
+            o3.start(t); o3.stop(t + 0.1);
+        }
+
+        function playFlute(freq, t) {
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(0.45, t + 0.06);
+            g.gain.setValueAtTime(0.45, t + 0.5);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 1.0);
+            g.connect(masterGain);
+
+            const o = audioCtx.createOscillator();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(freq, t);
+            // Gentle vibrato
+            const lfo = audioCtx.createOscillator();
+            lfo.frequency.setValueAtTime(5, t);
+            const lfoG = audioCtx.createGain();
+            lfoG.gain.setValueAtTime(3, t);
+            lfo.connect(lfoG); lfoG.connect(o.frequency);
+            o.connect(g);
+            lfo.start(t); o.start(t);
+            lfo.stop(t + 1.0); o.stop(t + 1.0);
+
+            // Breath noise
+            const sr = audioCtx.sampleRate;
+            const buf = audioCtx.createBuffer(1, sr * 0.7, sr);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            const ns = audioCtx.createBufferSource();
+            ns.buffer = buf;
+            const nf = audioCtx.createBiquadFilter();
+            nf.type = 'bandpass';
+            nf.frequency.setValueAtTime(freq, t);
+            nf.Q.setValueAtTime(5, t);
+            const ng = audioCtx.createGain();
+            ng.gain.setValueAtTime(0.025, t);
+            ng.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+            ns.connect(nf); nf.connect(ng); ng.connect(g);
+            ns.start(t); ns.stop(t + 0.7);
+        }
+
+        // ===== BEATS =====
+        const BEATS = {
+            rock:  { bpm: 100, steps: 8, pattern: { kick: [1,0,0,0,1,0,0,0], snare: [0,0,1,0,0,0,1,0], hh: [1,1,1,1,1,1,1,1] } },
+            waltz: { bpm: 100, steps: 6, pattern: { kick: [1,0,0,0,0,0], snare: [0,0,1,0,1,0], hh: [1,0,1,0,1,0] } },
+            bossa: { bpm: 110, steps: 8, pattern: { kick: [1,0,0,1,0,0,1,0], snare: [0,0,1,0,0,1,0,0], hh: [1,0,1,1,1,0,1,1] } },
+            march: { bpm: 120, steps: 8, pattern: { kick: [1,0,1,0,1,0,1,0], snare: [0,1,0,1,0,1,0,1], hh: [1,1,1,1,1,1,1,1] } }
+        };
+
+        function beatKick(t) {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(150, t);
+            o.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+            g.gain.setValueAtTime(0.8, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            o.connect(g); g.connect(beatGain);
+            o.start(t); o.stop(t + 0.35);
+        }
+        function beatSnare(t) {
+            const sr = audioCtx.sampleRate;
+            const buf = audioCtx.createBuffer(1, sr * 0.12, sr);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            const s = audioCtx.createBufferSource(); s.buffer = buf;
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.5, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.setValueAtTime(1200, t);
+            s.connect(hp); hp.connect(g); g.connect(beatGain);
+            s.start(t); s.stop(t + 0.12);
+        }
+        function beatHH(t) {
+            const freqs = [800, 1200, 1600];
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(0.12, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+            const hp = audioCtx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.setValueAtTime(8000, t);
+            g.connect(hp); hp.connect(beatGain);
+            freqs.forEach(f => {
+                const o = audioCtx.createOscillator();
+                o.type = 'square'; o.frequency.setValueAtTime(f, t);
+                o.connect(g); o.start(t); o.stop(t + 0.04);
+            });
+        }
+
+        function startBeat() {
+            if (!audioCtx) initAudio();
+            if (isBeatPlaying) stopBeat();
+            isBeatPlaying = true;
+            currentBeatStep = 0;
+            nextBeatNoteTime = audioCtx.currentTime + 0.05;
+            scheduleBeat();
+        }
+        function stopBeat() {
+            isBeatPlaying = false;
+            if (beatScheduler) clearTimeout(beatScheduler);
+            beatScheduler = null;
+        }
+        function scheduleBeat() {
+            if (!isBeatPlaying) return;
+            const beat = BEATS[currentBeatType];
+            if (!beat) { stopBeat(); return; }
+            const secPerStep = 60.0 / beat.bpm / 2;
+            while (nextBeatNoteTime < audioCtx.currentTime + 0.1) {
+                const step = currentBeatStep % beat.steps;
+                if (beat.pattern.kick[step])  beatKick(nextBeatNoteTime);
+                if (beat.pattern.snare[step]) beatSnare(nextBeatNoteTime);
+                if (beat.pattern.hh[step])    beatHH(nextBeatNoteTime);
+                currentBeatStep++;
+                nextBeatNoteTime += secPerStep;
+            }
+            beatScheduler = setTimeout(scheduleBeat, 25);
+        }
+
+        // ===== BUILD PIANO =====
+        function buildPiano() {
+            const container = document.getElementById('white-keys');
+            container.innerHTML = '';
+
+            const totalWidth = window.innerWidth;
+            const minWhiteW = 44; // finger-friendly minimum
+            let whiteCount = Math.floor(totalWidth / minWhiteW);
+            // Clamp to whole octaves + 1 for nice range
+            whiteCount = Math.max(7, Math.min(whiteCount, 21));
+            // Round down to nearest 7 then +1 for the top C
+            whiteCount = Math.floor(whiteCount / 7) * 7 + 1;
+
+            document.getElementById('piano').style.setProperty('--white-count', whiteCount);
+            const whiteKeyW = totalWidth / whiteCount;
+
+            const startOctave = 3;
+
+            // Create white keys
+            for (let i = 0; i < whiteCount; i++) {
+                const octave = startOctave + Math.floor(i / 7);
+                const posInOctave = i % 7;
+                const noteName = WHITE_NAMES[posInOctave] + octave;
+                const freq = FREQ_MAP[noteName];
+
+                const key = document.createElement('div');
+                key.className = 'white-key';
+                key.dataset.note = noteName;
+                key.dataset.freq = freq;
+
+                const label = document.createElement('span');
+                label.className = 'note-name';
+                label.textContent = noteName;
+                key.appendChild(label);
+
+                container.appendChild(key);
+            }
+
+            // Create black keys
+            for (let i = 0; i < whiteCount - 1; i++) {
+                const posInOctave = i % 7;
+                if (!BLACK_AFTER.includes(posInOctave)) continue;
+
+                const octave = startOctave + Math.floor(i / 7);
+                const blackName = BLACK_NAMES_MAP[posInOctave] + octave;
+                const freq = FREQ_MAP[blackName];
+
+                const key = document.createElement('div');
+                key.className = 'black-key';
+                key.dataset.note = blackName;
+                key.dataset.freq = freq;
+                key.style.left = ((i + 1) * whiteKeyW - whiteKeyW * 0.29) + 'px';
+
+                const label = document.createElement('span');
+                label.className = 'note-name';
+                label.textContent = blackName;
+                key.appendChild(label);
+
+                container.appendChild(key);
+            }
+        }
+
+        // ===== KEY ACTIVATION =====
+        function activateKey(el) {
+            if (!el || el.classList.contains('active')) return;
+            initAudio();
+            el.classList.add('active');
+            const freq = parseFloat(el.dataset.freq);
+            if (freq) playNote(freq);
+        }
+        function deactivateKey(el) {
+            if (el) el.classList.remove('active');
+        }
+
+        // ===== TOUCH & MOUSE =====
+        function getKeyAt(x, y) {
+            // Prefer black keys (higher z-index) by checking them first
+            const els = document.elementsFromPoint(x, y);
+            for (const el of els) {
+                if (el.classList.contains('black-key')) return el;
+                if (el.classList.contains('white-key')) return el;
+            }
+            return null;
+        }
+
+        function onTouchStart(e) {
+            e.preventDefault();
+            initAudio();
+            for (const t of e.changedTouches) {
+                const key = getKeyAt(t.clientX, t.clientY);
+                if (key) { activeKeys.set(t.identifier, key); activateKey(key); }
+            }
+        }
+        function onTouchMove(e) {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+                const newKey = getKeyAt(t.clientX, t.clientY);
+                const oldKey = activeKeys.get(t.identifier);
+                if (newKey !== oldKey) {
+                    if (oldKey) deactivateKey(oldKey);
+                    if (newKey) { activeKeys.set(t.identifier, newKey); activateKey(newKey); }
+                    else activeKeys.delete(t.identifier);
+                }
+            }
+        }
+        function onTouchEnd(e) {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+                const key = activeKeys.get(t.identifier);
+                if (key) deactivateKey(key);
+                activeKeys.delete(t.identifier);
+            }
+        }
+
+        let mouseDown = false;
+        function onMouseDown(e) {
+            if (e.target.closest('#toolbar')) return;
+            mouseDown = true;
+            const key = getKeyAt(e.clientX, e.clientY);
+            if (key) { activeKeys.set('m', key); activateKey(key); }
+        }
+        function onMouseMove(e) {
+            if (!mouseDown) return;
+            const newKey = getKeyAt(e.clientX, e.clientY);
+            const oldKey = activeKeys.get('m');
+            if (newKey !== oldKey) {
+                if (oldKey) deactivateKey(oldKey);
+                if (newKey) { activeKeys.set('m', newKey); activateKey(newKey); }
+            }
+        }
+        function onMouseUp() {
+            mouseDown = false;
+            const key = activeKeys.get('m');
+            if (key) deactivateKey(key);
+            activeKeys.delete('m');
+        }
+
+        // ===== CONTROLS =====
+        function setupControls() {
+            // Instruments
+            document.querySelectorAll('[data-instrument]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('[data-instrument]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentInstrument = btn.dataset.instrument;
+                });
+            });
+
+            // Rainbow
+            document.getElementById('rainbow-btn').addEventListener('click', () => {
+                isRainbowMode = !isRainbowMode;
+                document.getElementById('rainbow-btn').classList.toggle('active', isRainbowMode);
+                document.getElementById('white-keys').classList.toggle('rainbow', isRainbowMode);
+            });
+
+            // Disco
+            document.getElementById('disco-btn').addEventListener('click', () => {
+                isDiscoMode = !isDiscoMode;
+                document.getElementById('disco-btn').classList.toggle('active', isDiscoMode);
+                document.getElementById('piano').classList.toggle('disco-on', isDiscoMode);
+            });
+
+            // Beat
+            document.getElementById('beat-select').addEventListener('change', (e) => {
+                currentBeatType = e.target.value;
+                if (currentBeatType === 'none') stopBeat();
+                else startBeat();
+            });
+
+            // Volume
+            document.getElementById('volume-slider').addEventListener('input', (e) => {
+                if (masterGain) masterGain.gain.value = e.target.value / 100;
+            });
+
+            // Fullscreen
+            document.getElementById('fs-btn').addEventListener('click', () => {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    const el = document.documentElement;
+                    if (el.requestFullscreen) el.requestFullscreen();
+                    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                }
+            });
+
+            // Prevent toolbar from interfering
+            document.getElementById('toolbar').addEventListener('touchstart', (e) => e.stopPropagation());
+            document.getElementById('toolbar').addEventListener('touchmove', (e) => e.stopPropagation());
+            document.getElementById('toolbar').addEventListener('touchend', (e) => e.stopPropagation());
+        }
+
+        // ===== RESIZE =====
+        let resizeTimer;
+        function onResize() {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(buildPiano, 200);
+        }
+
+        // ===== PWA =====
+        function installManifest() {
+            const c = document.createElement('canvas');
+            c.width = 192; c.height = 192;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, 192, 192);
+            // Draw mini piano keys
+            for (let i = 0; i < 7; i++) {
+                ctx.fillStyle = '#f0f0f0';
+                ctx.fillRect(8 + i * 25, 50, 22, 90);
+                ctx.strokeStyle = '#bbb';
+                ctx.strokeRect(8 + i * 25, 50, 22, 90);
+            }
+            [0,1,3,4,5].forEach(i => {
+                ctx.fillStyle = '#222';
+                ctx.fillRect(23 + i * 25, 50, 14, 55);
+            });
+            const manifest = {
+                name: 'Peuter Piano', short_name: 'Piano',
+                start_url: '.', display: 'standalone', orientation: 'any',
+                background_color: '#222', theme_color: '#222',
+                icons: [{ src: c.toDataURL('image/png'), sizes: '192x192', type: 'image/png' }]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = URL.createObjectURL(blob);
+            document.head.appendChild(link);
+        }
+
+        function registerSW() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+            }
+        }
+
+        // ===== INIT =====
+        function init() {
+            installManifest();
+            registerSW();
+            setupControls();
+            buildPiano();
+
+            const piano = document.getElementById('piano');
+            piano.addEventListener('touchstart', onTouchStart, { passive: false });
+            piano.addEventListener('touchmove', onTouchMove, { passive: false });
+            piano.addEventListener('touchend', onTouchEnd, { passive: false });
+            piano.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+            document.addEventListener('mousedown', onMouseDown);
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+
+            window.addEventListener('resize', onResize);
+            window.addEventListener('orientationchange', onResize);
+
+            document.addEventListener('touchstart', initAudio, { once: true });
+            document.addEventListener('click', initAudio, { once: true });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+    </script>
+</body>
+</html>
